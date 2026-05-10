@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#FF2442">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="小紅書生成器">
+<title>小紅書爆款生成器</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --red: #FF2442;
+  --red2: #FF6B35;
+  --cream: #FFF9F5;
+  --warm: #FFF0E8;
+  --border: #F0E0D8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Noto Sans SC', 'PingFang SC', sans-serif; background: var(--cream); color: #1A1A1A; min-height: 100vh; }
+
+header {
+  background: var(--red); padding: 14px 20px;
+  display: flex; align-items: center; gap: 10px;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 12px rgba(255,36,66,0.3);
+}
+.logo { width: 32px; height: 32px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: var(--red); font-size: 15px; }
+header h1 { color: white; font-size: 17px; font-weight: 700; }
+.badge { margin-left: auto; background: rgba(255,255,255,0.2); color: white; font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+
+.wrap { max-width: 480px; margin: 0 auto; padding: 18px 16px 80px; }
+
+/* Upload */
+.upload-area {
+  border: 2px dashed #FF6B81; border-radius: 20px;
+  background: var(--warm); min-height: 150px;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; cursor: pointer; position: relative; overflow: hidden;
+  transition: border-color 0.2s;
+}
+.upload-area.has-img { border: 2px solid var(--red); }
+.upload-area input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.upload-area img { width: 100%; max-height: 280px; object-fit: cover; display: none; border-radius: 18px; }
+.upload-area.has-img img { display: block; }
+.upload-area.has-img .placeholder { display: none; }
+.upload-icon { font-size: 42px; margin-bottom: 8px; pointer-events: none; }
+.upload-txt { font-weight: 700; color: var(--red); font-size: 15px; pointer-events: none; }
+.upload-sub { font-size: 12px; color: #aaa; margin-top: 4px; pointer-events: none; }
+.change-overlay { position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.55); color: white; border-radius: 20px; padding: 5px 12px; font-size: 12px; display: none; pointer-events: none; }
+.upload-area.has-img .change-overlay { display: block; }
+
+/* Card */
+.card { background: white; border-radius: 20px; padding: 18px; margin-top: 14px; box-shadow: 0 2px 14px rgba(0,0,0,0.05); }
+.card-title { font-size: 13px; font-weight: 700; color: var(--red); margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+.card-title::before { content: ''; width: 3px; height: 14px; background: var(--red); border-radius: 2px; display: block; }
+.field { margin-bottom: 12px; }
+.field label { font-size: 12px; color: #888; display: block; margin-bottom: 5px; }
+input[type=text], textarea, select {
+  width: 100%; border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 11px 13px; font-size: 14px; font-family: inherit;
+  background: var(--cream); outline: none; transition: border 0.2s;
+  -webkit-appearance: none; appearance: none;
+}
+textarea { height: 78px; resize: none; }
+input:focus, textarea:focus, select:focus { border-color: var(--red); }
+
+/* Style grid */
+.style-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.style-btn {
+  border: 1.5px solid var(--border); background: var(--cream);
+  border-radius: 12px; padding: 10px 4px; text-align: center;
+  cursor: pointer; font-size: 12px; transition: all 0.15s; user-select: none;
+}
+.style-btn .em { font-size: 20px; display: block; margin-bottom: 4px; }
+.style-btn.on { border-color: var(--red); background: #FFF0EE; color: var(--red); font-weight: 700; }
+
+/* Button */
+.gen-btn {
+  width: 100%; margin-top: 18px;
+  background: linear-gradient(135deg, var(--red), var(--red2));
+  color: white; border: none; border-radius: 16px;
+  padding: 16px; font-size: 16px; font-weight: 700;
+  cursor: pointer; letter-spacing: 1px; font-family: inherit;
+  box-shadow: 0 4px 18px rgba(255,36,66,0.35);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.gen-btn:active { transform: scale(0.98); }
+.gen-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Loading */
+.loading { display: none; text-align: center; padding: 36px 20px; background: white; border-radius: 20px; margin-top: 14px; }
+.loading.show { display: block; }
+.loading-icon { font-size: 36px; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:0.3} 50%{opacity:1} }
+.loading p { font-size: 14px; color: #888; margin-top: 10px; }
+.loading small { font-size: 12px; color: #bbb; }
+
+/* Error */
+.err { display: none; background: #FFF5F5; border: 1px solid #FFD0D0; border-radius: 12px; padding: 14px; font-size: 13px; color: #C01030; margin-top: 12px; }
+.err.show { display: block; }
+
+/* Result */
+.result { display: none; margin-top: 14px; }
+.result.show { display: block; }
+.result-card { background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+.result-card img { width: 100%; max-height: 260px; object-fit: cover; display: none; }
+.result-body { padding: 20px; }
+.result-title { font-size: 19px; font-weight: 900; line-height: 1.4; margin-bottom: 12px; }
+.result-content { font-size: 14px; line-height: 1.9; color: #333; white-space: pre-wrap; margin-bottom: 14px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.tag { background: #FFF0EE; color: var(--red); font-size: 12px; padding: 4px 10px; border-radius: 20px; }
+.act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.act-btn {
+  border: 1.5px solid var(--border); background: white; border-radius: 12px;
+  padding: 11px; font-size: 13px; cursor: pointer; font-family: inherit;
+  transition: border-color 0.2s, color 0.2s;
+}
+.act-btn:hover { border-color: var(--red); color: var(--red); }
+.act-btn.full { grid-column: 1/-1; background: var(--red); color: white; border-color: var(--red); font-weight: 700; font-size: 15px; padding: 14px; }
+
+/* Tips */
+.tips { background: #FFF5F0; border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-top: 14px; }
+.tips h4 { font-size: 13px; font-weight: 700; color: var(--red); margin-bottom: 10px; }
+.tips li { font-size: 12px; color: #555; padding: 3px 0 3px 16px; list-style: none; position: relative; }
+.tips li::before { content: '✦'; position: absolute; left: 0; color: var(--red); font-size: 10px; top: 4px; }
+
+/* Install banner */
+#install-banner {
+  display: none; position: fixed; bottom: 16px; left: 16px; right: 16px;
+  background: white; border-radius: 18px; padding: 14px 16px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.15); z-index: 999;
+  align-items: center; gap: 12px; border: 1.5px solid var(--border);
+}
+#install-banner.show { display: flex; }
+#install-banner .ib-icon { font-size: 30px; }
+#install-banner .ib-text { flex: 1; }
+#install-banner .ib-text strong { font-size: 14px; display: block; }
+#install-banner .ib-text span { font-size: 12px; color: #888; }
+#install-btn { background: var(--red); color: white; border: none; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+#close-banner { background: none; border: none; font-size: 18px; color: #aaa; cursor: pointer; padding: 0 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">小</div>
+  <h1>小紅書爆款生成器</h1>
+  <span class="badge">AI 驅動</span>
+</header>
+
+<div class="wrap">
+
+  <!-- Upload -->
+  <div class="upload-area" id="uploadArea">
+    <input type="file" accept="image/*" id="fileInput" onchange="handleFile(this)">
+    <div class="placeholder">
+      <div class="upload-icon">📸</div>
+      <div class="upload-txt">點擊上傳產品圖片</div>
+      <div class="upload-sub">支援 JPG、PNG、HEIC</div>
+    </div>
+    <img id="previewImg" alt="預覽">
+    <div class="change-overlay">更換圖片</div>
+  </div>
+
+  <!-- Product Info -->
+  <div class="card">
+    <div class="card-title">產品資訊</div>
+    <div class="field">
+      <label>產品名稱 *</label>
+      <input type="text" id="pname" placeholder="例：木火沉香手串">
+    </div>
+    <div class="field">
+      <label>產品特色（越具體越好）</label>
+      <textarea id="pdesc" placeholder="例：越南芽莊野生沉香，木質紋理清晰，香氣濃郁持久，手工打磨..."></textarea>
+    </div>
+    <div class="field">
+      <label>目標客群</label>
+      <select id="ptarget">
+        <option>🌿 養生人士</option>
+        <option>📿 文玩愛好者</option>
+        <option>🎁 送禮需求</option>
+        <option>🕯️ 香道愛好者</option>
+        <option>✨ 追求品質生活</option>
+        <option>💎 收藏投資</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Style -->
+  <div class="card">
+    <div class="card-title">文案風格</div>
+    <div class="style-grid" id="styleGrid">
+      <div class="style-btn on" onclick="setStyle(this,'種草分享')"><span class="em">💕</span>種草分享</div>
+      <div class="style-btn" onclick="setStyle(this,'專業科普')"><span class="em">🔬</span>專業科普</div>
+      <div class="style-btn" onclick="setStyle(this,'故事情感')"><span class="em">📖</span>故事情感</div>
+      <div class="style-btn" onclick="setStyle(this,'測評對比')"><span class="em">⚖️</span>測評對比</div>
+      <div class="style-btn" onclick="setStyle(this,'生活場景')"><span class="em">🌸</span>生活場景</div>
+      <div class="style-btn" onclick="setStyle(this,'限時促銷')"><span class="em">🔥</span>限時促銷</div>
+    </div>
+  </div>
+
+  <button class="gen-btn" id="genBtn" onclick="generate()">✨ 生成爆款圖文</button>
+
+  <div class="loading" id="loading">
+    <div class="loading-icon">✨</div>
+    <p>AI 正在為你創作爆款文案...</p>
+    <small>分析圖片 · 提取賣點 · 優化文案</small>
+  </div>
+
+  <div class="err" id="errBox"></div>
+
+  <div class="result" id="result">
+    <div class="result-card">
+      <img id="resultImg" alt="產品圖">
+      <div class="result-body">
+        <div class="result-title" id="resultTitle"></div>
+        <div class="result-content" id="resultContent"></div>
+        <div class="tags" id="resultTags"></div>
+        <div class="act-grid">
+          <button class="act-btn" onclick="generate()">🔄 重新生成</button>
+          <button class="act-btn" onclick="copyAll()">📋 複製全文</button>
+          <button class="act-btn full" id="copyBtn" onclick="copyAll()">🚀 複製去發小紅書</button>
+        </div>
+      </div>
+    </div>
+    <div class="tips">
+      <h4>📌 發文小技巧</h4>
+      <ul>
+        <li>標題加入數字效果更好，如「3個理由」「使用30天後」</li>
+        <li>首圖最重要！建議用純色背景突出產品</li>
+        <li>發文時間：早上 7-9 點 / 晚上 8-10 點互動率最高</li>
+        <li>評論區自己補充 3-5 個問答，提升互動</li>
+        <li>前 3 個 hashtag 用大標籤，後面用精準小標籤</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<!-- Install Banner -->
+<div id="install-banner">
+  <span class="ib-icon">📱</span>
+  <div class="ib-text">
+    <strong>加到手機桌面</strong>
+    <span>像 App 一樣使用，隨時開啟</span>
+  </div>
+  <button id="install-btn" onclick="installPWA()">安裝</button>
+  <button id="close-banner" onclick="closeBanner()">✕</button>
+</div>
+
+<script>
+let imgBase64 = null;
+let selectedStyle = '種草分享';
+let deferredPrompt = null;
+
+// PWA install
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  setTimeout(() => document.getElementById('install-banner').classList.add('show'), 2000);
+});
+function installPWA() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt = null; closeBanner(); });
+  }
+}
+function closeBanner() { document.getElementById('install-banner').classList.remove('show'); }
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// File upload
+function handleFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const src = e.target.result;
+    imgBase64 = src.split(',')[1];
+    const img = document.getElementById('previewImg');
+    img.src = src;
+    document.getElementById('uploadArea').classList.add('has-img');
+  };
+  reader.readAsDataURL(file);
+}
+
+function setStyle(el, s) {
+  document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  selectedStyle = s;
+}
+
+async function generate() {
+  const name = document.getElementById('pname').value.trim();
+  const desc = document.getElementById('pdesc').value.trim();
+  const target = document.getElementById('ptarget').value;
+  if (!name) { alert('請輸入產品名稱！'); return; }
+
+  document.getElementById('genBtn').disabled = true;
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('errBox').classList.remove('show');
+
+  const prompt = `請為以下產品創作小紅書「${selectedStyle}」風格的爆款圖文：\n產品名稱：${name}\n${desc ? '產品特色：' + desc : ''}\n目標客群：${target}\n${imgBase64 ? '（請結合圖片中的產品視覺特點）' : ''}\n請生成超吸引人的爆款內容。`;
+
+  const userContent = imgBase64
+    ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imgBase64 } }, { type: 'text', text: prompt }]
+    : prompt;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: '你是頂尖小紅書內容創作者。嚴格只回覆以下JSON格式，不要任何其他文字：\n{"title":"標題含emoji15-25字","content":"正文含emoji分段200-300字","tags":["tag1","tag2","tag3","tag4","tag5","tag6","tag7","tag8"]}',
+        messages: [{ role: 'user', content: userContent }]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'API 錯誤 ' + res.status);
+    const text = data.content.map(i => i.text || '').join('');
+    const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+    showResult(parsed);
+  } catch (e) {
+    document.getElementById('errBox').textContent = '⚠️ ' + e.message;
+    document.getElementById('errBox').classList.add('show');
+  } finally {
+    document.getElementById('genBtn').disabled = false;
+    document.getElementById('loading').classList.remove('show');
+  }
+}
+
+function showResult(d) {
+  document.getElementById('resultTitle').textContent = d.title || '';
+  document.getElementById('resultContent').textContent = d.content || '';
+  const tagsEl = document.getElementById('resultTags');
+  tagsEl.innerHTML = '';
+  (d.tags || []).forEach(t => {
+    const s = document.createElement('span');
+    s.className = 'tag'; s.textContent = '#' + t;
+    tagsEl.appendChild(s);
+  });
+  const ri = document.getElementById('resultImg');
+  const pi = document.getElementById('previewImg');
+  if (pi.src && pi.src !== location.href) { ri.src = pi.src; ri.style.display = 'block'; }
+  document.getElementById('result').classList.add('show');
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyAll() {
+  const title = document.getElementById('resultTitle').textContent;
+  const content = document.getElementById('resultContent').textContent;
+  const tags = Array.from(document.querySelectorAll('#resultTags .tag')).map(t => t.textContent).join(' ');
+  const full = `${title}\n\n${content}\n\n${tags}`;
+  navigator.clipboard.writeText(full).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ 已複製！';
+    setTimeout(() => btn.textContent = '🚀 複製去發小紅書', 2000);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = full; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    alert('已複製！');
+  });
+}
+</script>
+</body>
+</html>
